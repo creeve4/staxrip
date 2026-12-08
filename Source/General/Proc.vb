@@ -445,12 +445,27 @@ Public Class Proc
         dic("path") = path
     End Sub
 
+    ' VapourSynth R74+ logs this for every API3 plugin each time a core is created (autoloaded plugins included).
+    ' vspipe ("Warning: "), the encoders' built-in vpy readers ("vpy [warning]: ") and ffmpeg relay it with their own
+    ' prefixes, so it is matched by its text. It carries no actionable information and buries index progress,
+    ' encoder output and real errors in the log.
+    Const VapourSynthApi3Notice = " is using API3 which is deprecated and will be removed shortly."
+
+    Shared Function IsVapourSynthApi3Notice(value As String) As Boolean
+        Dim pos = value.IndexOf(VapourSynthApi3Notice, StringComparison.Ordinal)
+        Return pos > 0 AndAlso value.LastIndexOf("Plugin ", pos, StringComparison.Ordinal) >= 0
+    End Function
+
     Function ProcessData(value As String) As (Data As String, Skip As Boolean)
         If value = "" Then
             Return ("", False)
         End If
 
         value = Regex.Replace(value, "\x1B\[[0-9;]*[mK]", "")
+
+        If IsVapourSynthApi3Notice(value) Then
+            Return ("", False)
+        End If
 
         If TrimChars IsNot Nothing Then
             value = value.Trim(TrimChars)
